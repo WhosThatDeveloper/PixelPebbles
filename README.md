@@ -4,11 +4,14 @@ PixelPebbles converts [Cobblemon](https://gitlab.com/cable-mc/cobblemon)'s Bedro
 animations into skinned glb models that [Pixelmon](https://reforged.gg) (NeoForge 1.21.1) can load with its
 `pixelmon:assimp` renderer.
 
+![Bulbasaur, Charmander, Squirtle and Pikachu, converted from Cobblemon, in Pixelmon](docs/starters.jpg)
+
 You end up with two packs:
 
 - **`PixelPebbles-resourcepack.zip`**: the converted models and their textures, under the `pixelpebbles` namespace.
-- **`PixelPebbles-datapack.zip`**: adds two extra palettes, `cobblemon` and `cobblemon_shiny`, to each converted
-  species. The stock palettes stay as they are, so the converted model sits next to the original:
+- **`PixelPebbles-datapack.zip`**: adds extra palettes, `cobblemon` and `cobblemon_shiny`, to each converted
+  species (and to its forms; see [In game](#in-game)). The stock palettes stay as they are, so the converted model
+  sits next to the original:
 
 ```
 /pokespawn Bulbasaur palette:cobblemon
@@ -79,6 +82,8 @@ shows how a Kotlin poser is read.
 
 ## In game
 
+![Charizard, Alolan Vulpix, Hisuian Decidueye, Lucario, Gengar and Dragonite in Pixelmon](docs/gallery.jpg)
+
 Every converted Pokemon gets palettes named `cobblemon` and `cobblemon_shiny`, on the Pixelmon form that matches each
 Cobblemon variant:
 
@@ -99,7 +104,11 @@ Cobblemon variant:
 - **Clips:** Pixelmon plays idle, walk, fly, swim and idle_swim. The models also carry `sleep`, `cry`, `faint`,
   `physical`, `special_attack`, `status` and `recoil` wherever Cobblemon has them. Pixelmon doesn't play those by
   itself, but a battle animation datapack can, with a `pokemon_animation` action that names the clip.
+- **Hidden parts:** parts that Cobblemon hides in some poses stay hidden in the matching clips. For example, Pidgey's
+  open wings only show while it flies, and Decidueye's arrow is hidden.
 - **Large models** with more than 200 bones (Pixelmon's limit) have their still bones merged into the bones that move.
+
+![Normal and shiny Charizard, red and blue flower Flabébé, and male and female Shinx](docs/variants.jpg)
 
 ## Known limitations
 
@@ -117,6 +126,8 @@ Cobblemon variant:
   Commons Attribution-NonCommercial 3.0 Unported licence (CC BY-NC 3.0). Cobblemon's models folder carries that
   licence, and the licence file is copied next to each model in the pack. The resource pack's `CREDITS.md` gives the
   licence for each species, and the licence texts are in its `licenses/` folder.
+
+The screenshots in `docs/` show converted Cobblemon models, so they are under CC BY-NC 3.0 too.
 
 All models, animations and textures are the work of the **Cobblemon team and contributors**. Thank you for making
 them and sharing them openly. PixelPebbles only converts them.

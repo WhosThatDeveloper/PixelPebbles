@@ -114,6 +114,7 @@ def parse(path):
     src = re.sub(r'//[^\n]*', '', src)
     m = re.search(r'override\s+val\s+head\s*=\s*getPart\("([^"]+)"\)', src)
     head = m.group(1) if m else None
+    parts = dict(re.findall(r'\bval\s+(\w+)\s*(?::\s*\w+\s*)?=\s*getPart\(\s*"([^"]+)"\s*\)', src))
     poses = {}
     for i, mm in enumerate(re.finditer(r'registerPose\s*\(', src)):
         start = mm.end() - 1
@@ -135,6 +136,13 @@ def parse(path):
         for g, n in re.findall(r'\bbedrock\(\s*"([^"]+)"\s*,\s*"([^"]+)"', at):
             anims.append(f"q.bedrock('{g}', '{n}')")
         pose['animations'] = anims
+        tp = []  # x.createTransformation().withVisibility(visibility = false): parts this pose hides
+        for v, vis in re.findall(r'\b(\w+)\s*\.createTransformation\(\)\s*\.withVisibility\(\s*(?:visibility\s*=\s*)?(true|false)',
+                                 a.get('transformedParts', '')):
+            if v in parts:
+                tp.append({'part': parts[v], 'isVisible': vis == 'true'})
+        if tp:
+            pose['transformedParts'] = tp
         poses[name if name not in poses else f'{name}_{i}'] = pose
     return {'poses': poses, '_kotlin': os.path.basename(path)}
 

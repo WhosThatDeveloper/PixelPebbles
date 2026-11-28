@@ -361,7 +361,9 @@ def named_clips(poser_text):
 def clips_from_poser(poser):
     """Pixelmon clip -> (animation group, animation name), and the first look bone, from the poser's poses.
     Battle poses are skipped; a pose whose condition is a special case (q.in_air, q.is_sprinting, ...) only wins when
-    nothing plainer offers that pose type; land clips skip water poses and water clips prefer them."""
+    nothing plainer offers that pose type; land clips skip water poses and water clips prefer them.
+    Also returns {clip: parts the chosen pose hides} (transformedParts with isVisible false: Pidgey's open wings on
+    the ground, Decidueye's arrow...)."""
     best, look = {}, None
     for order, (pname, pose) in enumerate(poser.get('poses', {}).items()):
         anims = [a for a in pose.get('animations', []) if isinstance(a, str)]
@@ -377,12 +379,14 @@ def clips_from_poser(poser):
         if not prim:
             continue
         types = pose.get('poseTypes', [])
+        hidden = frozenset(str(tp.get('part', '')).lower() for tp in pose.get('transformedParts', []) or []
+                           if isinstance(tp, dict) and tp.get('isVisible') is False)
         water = bool(pose.get('isTouchingWater') or pose.get('isUnderWater'))
         special = bool(pose.get('_special') or _SPECIAL.search(str(pose.get('condition', '')).lower()))
         if battle and ('STAND' in types or not types):  # the battle stance: Pixelmon plays it via a battle model
             score = (special, water, 'STAND' not in types, order)
             if 'battle_idle' not in best or score < best['battle_idle'][0]:
-                best['battle_idle'] = (score, prim[0])
+                best['battle_idle'] = (score, prim[0], hidden)
         for clip, (want, wants_water) in CLIP_POSES.items():
             for rank, pt in enumerate(want):
                 if pt not in types:
@@ -391,9 +395,9 @@ def clips_from_poser(poser):
                     continue
                 score = (battle, special, rank, 0 if wants_water is None or water == wants_water else 1, order)
                 if clip not in best or score < best[clip][0]:
-                    best[clip] = (score, prim[0])
+                    best[clip] = (score, prim[0], hidden)
                 break
-    return {c: v[1] for c, v in best.items()}, look
+    return {c: v[1] for c, v in best.items()}, look, {c: v[2] for c, v in best.items()}
 
 
 # ---------------------------------------------------------------- glb writer
@@ -407,12 +411,18 @@ def build(geo_path, anim_paths, poser_path, out_path, clip_override=None):
         poser = kposer.parse(poser_path)
     else:
         poser = json.load(open(poser_path, encoding='utf-8'))
-    clip_src, look = clips_from_poser(poser)
+    clip_src, look, clip_hidden = clips_from_poser(poser)
     for c, src in named_clips(open(poser_path, encoding='utf-8').read()).items():
         clip_src.setdefault(c, src)
     all_clips = dict(clip_src)
-    if clip_override is not None:
+    if clip_override is not None:  # an overridden clip hides what the pose its animation came from hides
+        by_src = {}
+        for c in sorted(clip_hidden, key=lambda c: c != 'battle_idle'):
+            by_src.setdefault(all_clips[c], clip_hidden[c])
+        clip_hidden = {c: by_src.get(src, frozenset()) for c, src in clip_override.items()}
         clip_src = dict(clip_override)
+    for c in clip_src:  # cry, faint...: played over the standing pose, so they hide what it hides
+        clip_hidden.setdefault(c, clip_hidden.get('idle', frozenset()))
     anims = {}
     for p in anim_paths:
         anims.update(json.load(open(p, encoding='utf-8')).get('animations', {}))
@@ -475,6 +485,7 @@ def build(geo_path, anim_paths, poser_path, out_path, clip_override=None):
         for group, aname in clip_src.values():
             a = anims.get(f'animation.{group}.{aname}') or {}
             live |= {by_name[bn.lower()].name for bn in a.get('bones', {}) if bn.lower() in by_name}
+        live |= {by_name[bn].name for h in clip_hidden.values() for bn in h if bn in by_name}
         for name in owner:
             b = by_name[name.lower()]
             while b.name not in live and b.parent is not None:
@@ -528,6 +539,9 @@ def build(geo_path, anim_paths, poser_path, out_path, clip_override=None):
             if b is None:
                 continue
             chans[b.name] = {c: Channel(chs[c], loop) for c in ('rotation', 'position', 'scale') if c in chs}
+        hidden = {by_name[bn].name for bn in clip_hidden.get(clip, ()) if bn in by_name}
+        for bn in hidden:
+            chans.setdefault(bn, {})
         length = a.get('animation_length') or max((c.length() for d in chans.values() for c in d.values()), default=0)
         if not length:
             length = anim_time_period([e for d in chans.values() for c in d.values() for e in c.exprs if isinstance(e, str)])
@@ -548,7 +562,7 @@ def build(geo_path, anim_paths, poser_path, out_path, clip_override=None):
                     q = tuple(-v for v in q)
                 qs.append(q)
                 ts.append(F3 @ (rest_t[bname] + np.array([-p[0], p[1], p[2]])))
-                ss.append(np.maximum(np.abs(s), 1e-5) * np.sign(np.where(s == 0, 1, s)))
+                ss.append(np.full(3, 1e-4) if bname in hidden else np.maximum(np.abs(s), 1e-5) * np.sign(np.where(s == 0, 1, s)))
             rest = {'translation': F3 @ rest_t[bname], 'rotation': np.array(quat(F3 @ euler(b.rot) @ F3)),
                     'scale': np.ones(3)}
             for path, arr, typ in (('translation', np.array(ts, np.float32), 'VEC3'),
