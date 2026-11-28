@@ -1,0 +1,5 @@
+out/
+cobblemon/
+*.glb
+*.zip
+__pycache__/
